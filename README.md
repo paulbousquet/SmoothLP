@@ -65,7 +65,7 @@ local lambda 0.00001 0.0001 0.001 0.002 0.003 0.004 0.005 0.006 0.007 0.008 .009
 * set vmat option to nw for Newey-West, Huber-White by default
 * discussed in "Inference" section of README
 
-slp_irf `y' `x' `w', h(`H') h1(`h1') lambda(`lambda') k(5) lag(4) vmat("nw") usmooth(`naive') ztail(`ztail')
+slp_irf `y' `x' `w', h(`H') h1(`h1') lambda(`lambda') k(5) lag(4) vmat("nw") usmooth(`naive') ztail(`ztail') recursive
 
 ```
 If you want to customize the graphs, the IRF values (`results1`) and bands (`irc1`, `irc2`) are stored as variables (with `time` as the x axis). For instance, this is what's run as a default, but you can run it on its own after executing `slp_irf`, as shown below. 
