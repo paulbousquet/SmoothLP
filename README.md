@@ -21,10 +21,9 @@ Some work-in-progress `.ado` files for Smooth Local Projection estimation outlin
 
 Smooth Local Projections extend penalized regression methods to local projections (LP). The estimator of BB19 comes from minimizing a ridge-type loss function with a specific penalty matrix motivated by the use of using B-spline basis functions to approximate the coefficient(s) of interest. This approach was conceived to address issues related to a common use of local projections to generate impulse response functions (IRFs). Specifically, the relevant deliverable is a plot of the coeficients on $x_t$ from regressions of $y_{t+h}$ on $(x_t,\bf{W}_t)$ for $h=h_1,\dots,H$, representing the response path of an outcome varible of interest $y$ given a change in $x$ at $t$. When estimated via a default LP structure, these coefficients can have a lot of variability from one horizon to the next (creating "jagged" plots), as well as large standard errors. BB19 addresses both, most obviously because nonzero values of the ridge parameter $\lambda$ produce more efficient estimates, but the estimated IRFs shrink to a polynomial as $\lambda$ grows because higher order derivitives with this penalty matrix in conjunction with the use of B-splines converge to 0, making response paths even "smoother" than a more straightforward penalized approach. Intuitively, smoothness arises across the entire plot because estimating the IRF is treated as a singular optimization problem and the basis functions are constructed to match the number of periods in the IRF (making adjacent coefficients more similar).
  ## Installation
-There are two dependencies that must be installed first 
+In the latest version of the command, there are no longer dependencies. 
 
  ```
-ssc install moremata; ssc install bspline
 copy "https://raw.githubusercontent.com/paulbousquet/SmoothLP/main/slp_irf.ado" slp_irf.ado
 ```
 I am holding off on making this available on ssc while I get more feedback. Please [email me](mailto:pbousquet@virginia.edu) if you have any comments or feature requests (also see the <a href="#future-development"> future development</a>  section).
