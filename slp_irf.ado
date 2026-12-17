@@ -24,9 +24,14 @@ program slp_irf, eclass
         }
         local tsok 0
     }
-    else if "`r(panelvar)'" != "" {
-        di as text "warning: data are xtset by `r(panelvar)'; slp_irf treats them as one time series:"
-        di as text "cross-validation folds and standard errors ignore the panels"
+    else {
+        local tvar `r(timevar)'
+        local tdelta = r(tdelta)
+        local pvar `r(panelvar)'
+        if "`pvar'" != "" {
+            di as text "warning: data are xtset by `pvar'; slp_irf treats them as one time series:"
+            di as text "cross-validation folds and standard errors ignore the panels"
+        }
     }
 
     // Input validation
@@ -91,6 +96,15 @@ program slp_irf, eclass
         tempvar period
         quietly gen long `period' = _n
         quietly tsset `period'
+    }
+    // Newey-West lags count periods of the time variable, as the leads do, so a period
+    // with no observation is a gap. With panel data they count observations.
+    tempvar hdate
+    if !`tsok' quietly gen double `hdate' = `period'
+    else if "`pvar'" != "" quietly gen double `hdate' = `obsid'
+    else {
+        quietly summarize `tvar', meanonly
+        quietly gen double `hdate' = round((`tvar' - r(min)) / `tdelta')
     }
 
     // Parse input. _slp_parse splits the specification into the response, the shock or the
@@ -327,7 +341,7 @@ program slp_irf, eclass
         foreach v of local inBs {
             quietly replace `xsel' = 1 if `v' & `ny' == 0
         }
-        mata: `xtra' = st_data(., "`obsid' `zvs' `vhs' `inBs'", "`xsel'")
+        mata: `xtra' = st_data(., "`obsid' `zvs' `vhs' `inBs' `hdate'", "`xsel'")
     }
     else {
         mata: `xtra' = J(0, 0, .)
@@ -337,13 +351,14 @@ program slp_irf, eclass
 
     // All estimation is done in Mata on the data in memory; only the outputs come back,
     // into temporary matrices and scalars
-    tempname ids
+    tempname ids hds
     mata: `ids' = st_data(., "`obsid'")
+    mata: `hds' = st_data(., "`hdate'")
     mata: _slp_main("`yvars'", "`x'", "`w'", "`endg'", `bdeg', `ivdum', `h1', `h', `r', `EV', `k', ///
         st_matrix("`dlt'"), `nlag', `ztail', "`lambda'", "`vmat'", `usmooth', ///
         "`results' `irc' `se' `b' `V' `minl' `minrss'", ///
-        "`zvs'", "`vhs'", "`inBs'", "`hzs'", `ids', `xtra')
-    mata: mata drop `xtra'
+        "`zvs'", "`vhs'", "`inBs'", "`hzs'", `ids', `xtra', `hds')
+    mata: mata drop `xtra' `hds'
 
     restore
 
@@ -879,10 +894,11 @@ void function _slp_main(string scalar yvars, string scalar xvars, string scalar 
 		     string scalar lambdas, string scalar vmat,
 		     real scalar usmooth, string scalar outs,
 		     string scalar zvars, string scalar vhvars, string scalar inbvars,
-		     string scalar hzs, real colvector ids, real matrix xtra)
+		     string scalar hzs, real colvector ids, real matrix xtra,
+		     real colvector hd)
 {
 	real matrix yy, x, w, xz, basis, X, Y, IDX, sel, P, P0, ZX, Zr, Zu, vu, bu, Q
-	real colvector oid, ord, posA, inBu, dates
+	real colvector oid, hdu, ord, posA, inBu, dates
 	real rowvector xs, ws
 	real scalar T, HR, TS, XS, XSt, NW, back, i, stt, edd
 	yy = st_data(., tokens(yvars))
@@ -932,25 +948,28 @@ void function _slp_main(string scalar yvars, string scalar xvars, string scalar 
 	Q = J(0, 0, .)
 	posA = J(0, 1, .)
 	inBu = J(0, 1, .)
-	dates = ids
+	// hd: each row's period number, used for the Newey-West lags
+	dates = hd
 	if (ivdum > 0) {
 		Zr = st_data(., tokens(zvars)), J(T, 1, 1)
 		vu = st_data(., tokens(vhvars))
 		bu = st_data(., tokens(inbvars))
 		Zu = Zr
 		oid = ids
+		hdu = hd
 		if (rows(xtra) > 0) {
 			Zu = Zu \ (xtra[|1, 2 \ rows(xtra), cols(Zr)|], J(rows(xtra), 1, 1))
 			vu = vu \ xtra[|1, cols(Zr) + 1 \ rows(xtra), cols(Zr) + EV|]
 			bu = bu \ xtra[|1, cols(Zr) + EV + 1 \ rows(xtra), cols(Zr) + 2*EV|]
 			oid = oid \ xtra[., 1]
+			hdu = hdu \ xtra[., cols(xtra)]
 		}
 		ord = order(oid, 1)
 		Zu = Zu[ord, .]
 		vu = vu[ord, .]
 		bu = bu[ord, .]
 		posA = invorder(ord)[|1 \ T|]
-		dates = oid[ord]
+		dates = hdu[ord]
 		inBu = rowsum(bu) :> 0
 		Q = J(rows(Zu), 0, .)
 		for (i=1; i<=EV; i++) {
